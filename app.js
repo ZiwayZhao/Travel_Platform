@@ -28,8 +28,9 @@
   const projectsGrid = qs('#projectsGrid');
   const categoryListEl = qs('#categoryList');
 
-  let currentUserRole = null;
-  // 暴露到全局（供模块使用）
+  // Use auth manager for user role (backward compatibility)
+  let currentUserRole = window.TravelAuth?.getCurrentRole() || null;
+  // Expose to global (for module use)
   window.currentUserRole = currentUserRole;
 
   const themeToggles = [qs('#themeToggle'), qs('#themeToggle2')].filter(Boolean);
@@ -44,7 +45,7 @@
     const particleTextOverlay = qs('#particleTextOverlay');
     if (!particleBox || !particleTextOverlay) return;
 
-    const fullText = '有你想学习的任何东西';
+    const fullText = 'Plan Your Perfect Trip';
     const textArray = fullText.split('');
     
     // 清空粒子容器
@@ -552,9 +553,9 @@
       const form = qs('#createProblemForm');
       if (form) form.reset();
     } else if (currentUserRole) {
-      alert('您没有出题权限，只有企业或高校教师可以出题。');
+      alert('You do not have permission to create trips. Only Travel Agencies or Travel Bloggers can create trips.');
     } else {
-      // 未登录，显示登录模态框
+      // Not logged in, show login modal
       if (loginModal) loginModal.classList.add('active');
     }
   });
@@ -637,107 +638,43 @@
   };
 
   // ============================================
-  // 数据管理模块 - Data Management Module
+  // Data Management Module - Using TravelDataManager
   // ============================================
-  // 说明: 管理项目和分类数据，支持 localStorage 持久化
+  // Note: Data management is now handled by js/data-manager.js module
   
-  const STORAGE_KEY_PROJECTS = 'ai_platform_projects';
+  // Use categories from config module
+  const categories = window.TravelConfig?.categories || [];
   
-  // 分类与项目数据
-  const categories = [
-    { key: 'image', name: '图像', items: [
-      { key: 'cam-denoise', name: '相机的图像去噪' },
-      { key: 'photo-restore', name: '照片的图像修复' }
-    ]},
-    { key: 'audio', name: '语音', items: [
-      { key: 'speech-enhance', name: '语音增强' },
-      { key: 'speech-separate', name: '语音分离' }
-    ]},
-    { key: 'llm', name: 'LLM', items: [
-      { key: 'knowledge-retrieval', name: '知识检索' },
-      { key: 'code-assistant', name: '代码助手' }
-    ]},
-    { key: 'mllm', name: 'MLLM', items: [
-      { key: 'vision-language', name: '图文理解' }
-    ]},
-    { key: 'agent', name: 'Agent', items: [
-      { key: 'research-agent', name: '科研助手' }
-    ]}
-  ];
-
-  // 默认项目数据（作为初始数据）
-  const defaultProjects = [
-    { id: 'p1', category: 'image', subKey: 'cam-denoise', title: '相机的图像去噪 · 实验版', desc: '复杂背景下的高保真去噪。', likes: 128, status: 'approved' },
-    { id: 'p6', category: 'image', subKey: 'photo-restore', title: '照片的图像修复 · 划痕', desc: '老照片划痕修复与细节重建。', likes: 64, status: 'approved' },
-    { id: 'p2', category: 'audio', subKey: 'speech-enhance', title: '语音增强 · 远场', desc: '远场语音的清晰化处理。', likes: 76, status: 'approved' },
-    { id: 'p7', category: 'audio', subKey: 'speech-separate', title: '语音分离 · 鸣噪', desc: '音乐与语音的自适应分离。', likes: 58, status: 'approved' },
-    { id: 'p3', category: 'llm', subKey: 'knowledge-retrieval', title: 'LLM · 知识检索', desc: '检索增强生成。', likes: 203, status: 'approved' },
-    { id: 'p8', category: 'llm', subKey: 'code-assistant', title: 'LLM · 代码助手', desc: '上下文感知的编程辅助。', likes: 312, status: 'approved' },
-    { id: 'p4', category: 'mllm', subKey: 'vision-language', title: 'MLLM · 图文理解', desc: '多模态语义对齐与问答。', likes: 97, status: 'approved' },
-    { id: 'p5', category: 'agent', subKey: 'research-agent', title: 'Agent · 科研助手', desc: '工作流编排与自动化研究。', likes: 141, status: 'approved' }
-  ];
+  // Use trips from data manager module
+  const projects = window.trips || window.TravelDataManager?.getTrips() || [];
   
-  /**
-   * 初始化项目数据
-   * 从 localStorage 加载，如果没有则使用默认数据
-   */
-  function initProjectsData() {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY_PROJECTS);
-      
-      if (stored) {
-        // 使用存储的数据
-        const storedProjects = JSON.parse(stored);
-        console.log('[DataManagement] 从 localStorage 加载项目，数量:', storedProjects.length);
-        return storedProjects;
-      } else {
-        // 使用默认数据并保存
-        console.log('[DataManagement] 使用默认项目数据并保存到 localStorage');
-        localStorage.setItem(STORAGE_KEY_PROJECTS, JSON.stringify(defaultProjects));
-        return defaultProjects;
-      }
-    } catch (e) {
-      console.error('[DataManagement] 初始化项目数据失败:', e);
-      return defaultProjects;
-    }
-  }
-  
-  // 初始化项目列表（从 localStorage 或默认数据）
-  const projects = initProjectsData();
-  
-  // 暴露到全局（供其他模块使用）
+  // Expose to global for backward compatibility
   window.projects = projects;
   
   /**
-   * 监听项目更新事件
-   * 当新项目被审核通过后，自动更新项目列表
+   * Listen for trip update events
+   * Automatically update trip list when new trips are approved
+   * Note: This is handled by TravelDataManager, but we keep this for UI updates
    */
-  window.addEventListener('projectsUpdated', (e) => {
-    const { projects: newProjects } = e.detail;
-    console.log('[DataManagement] 接收到项目更新事件，新项目数量:', newProjects.length);
+  window.addEventListener('tripsUpdated', (e) => {
+    const { trips: newTrips } = e.detail;
+    console.log('[App] Received trip update event, new trip count:', newTrips.length);
     
-    // 更新 localStorage
-    try {
-      localStorage.setItem(STORAGE_KEY_PROJECTS, JSON.stringify(newProjects));
-    } catch (err) {
-      console.error('[DataManagement] 保存项目到 localStorage 失败:', err);
-    }
-    
-    // 更新全局 projects 数组
+    // Update global projects array
     window.projects.length = 0;
-    window.projects.push(...newProjects);
+    window.projects.push(...newTrips);
     
-    // 如果当前在项目视图，重新渲染
+    // If currently in trips view, re-render
     if (projectsView && projectsView.classList.contains('is-active')) {
       renderCards(window.projects);
     }
     
-    // 更新左侧导航列表
+    // Update left navigation list
     if (typeof renderProjectsList === 'function') {
       renderProjectsList();
     }
     
-    console.log('[DataManagement] 项目列表已更新 ✓');
+    console.log('[App] Trip list updated ✓');
   });
 
   // 渲染项目卡片到 projectsGrid
@@ -893,7 +830,7 @@
   }
 
   function openDetail(project) {
-    console.log('打开项目详情:', project);
+    console.log('Opening trip detail:', project);
     buildDetailMenu(project);
 
     const titleEl = document.getElementById('projectTitle');
@@ -901,14 +838,17 @@
     const bc = document.querySelector('.detail__breadcrumbs');
     if (bc) bc.textContent = `${project.category.toUpperCase()} · ${project.title.split('·')[0].trim()}`;
 
-    // 设置当前项目ID到全局变量
+    // Set current project ID to global variable
     window.currentProjectId = project.id;
 
     renderDetailSection('background', project);
     switchView('detail');
     history.pushState({ view: 'detail', id: project.id, section: 'background' }, '', `#project/${project.id}/background`);
     
-    // 重置Agent欢迎页面
+    // Initialize map if available
+    initMapForTrip(project);
+    
+    // Reset Agent welcome page
     const qaWelcome = document.getElementById('qaWelcome');
     const qaChat = document.getElementById('qaChat');
     if (qaWelcome) qaWelcome.style.display = 'flex';
@@ -917,24 +857,61 @@
     if (qaFilesBtn) qaFilesBtn.style.display = 'none';
   }
 
+  /**
+   * Initialize map for trip
+   */
+  function initMapForTrip(trip) {
+    const mapContainer = document.getElementById('travelMap');
+    if (!mapContainer) return;
+
+    // Check if map manager is available
+    if (!window.TravelMapManager) {
+      console.warn('[Map] TravelMapManager not available');
+      return;
+    }
+
+    // Initialize map if not already done
+    if (!window.travelMap) {
+      // You need to set your Mapbox API key here
+      // For now, using placeholder - user should add their own key
+      const mapboxApiKey = 'YOUR_MAPBOX_API_KEY'; // TODO: Add your Mapbox API key
+      
+      if (mapboxApiKey === 'YOUR_MAPBOX_API_KEY') {
+        console.warn('[Map] Mapbox API key not set. Map features will be limited.');
+        // Map manager will show placeholder
+      }
+
+      window.travelMap = new window.TravelMapManager('travelMap', mapboxApiKey);
+      window.travelMap.init();
+    }
+
+    // Load trip waypoints if available
+    if (trip.waypoints && trip.waypoints.length > 0) {
+      window.travelMap.loadTripWaypoints(trip);
+    } else {
+      // If no waypoints, try to extract from trip data or show default
+      console.log('[Map] No waypoints found for trip:', trip.id);
+    }
+  }
+
   function buildDetailMenu(project) {
     const menu = document.getElementById('detailMenu');
     menu.innerHTML = '';
     
-    // 从配置获取章节结构
+    // Get section structure from config
     if (!window.ProjectStructureConfig) {
-      console.warn('[buildDetailMenu] ProjectStructureConfig 未加载，使用默认结构');
-      // 回退到默认结构
+      console.warn('[buildDetailMenu] ProjectStructureConfig not loaded, using default structure');
+      // Fallback to default structure
       const groups = [
-        { key: 'background', name: '背景' },
-        { key: 'model', name: '模型', children: [
-          { key: 'model-intro', name: '模型介绍' },
-          { key: 'baseline', name: 'baseline 介绍' }
+        { key: 'background', name: 'Trip Overview' },
+        { key: 'itinerary', name: 'Itinerary Details', children: [
+          { key: 'attractions', name: 'Attractions & Activities' },
+          { key: 'alternatives', name: 'Alternative Options' }
         ]},
-        { key: 'idea', name: 'IDEA 引导' },
-        { key: 'personalize', name: '个性化检验' },
-        { key: 'comments', name: '留言区' },
-        { key: 'channels', name: '小频道' }
+        { key: 'customization', name: 'Customization Suggestions' },
+        { key: 'preferences', name: 'Travel Preferences Quiz' },
+        { key: 'reviews', name: 'Travel Reviews & Tips' },
+        { key: 'group', name: 'Travel Group Chat' }
       ];
       buildMenuFromGroups(menu, groups, project);
       return;
@@ -1532,9 +1509,9 @@
 
   function renderDetailSection(key, project = null) {
     const wrap = document.getElementById('detailContent');
-    const videoArea = document.querySelector('.detail__video');
+    const mapArea = document.querySelector('.detail__map');
     
-    // 获取当前项目（如果未传入）
+    // Get current project (if not provided)
     if (!project) {
       project = getCurrentProject();
     }
@@ -1557,12 +1534,12 @@
     // 更新当前分区
     currentSection = key;
     
-    // 处理视频区域显示/隐藏（基于配置类型）
+    // Handle map area show/hide (based on section type)
     if (sectionConfig.type === 'quiz' || sectionConfig.type === 'comments' || sectionConfig.type === 'custom') {
-      // custom类型（如小频道）也需要隐藏视频区域
-      if (videoArea) videoArea.style.display = 'none';
+      // Custom type (like group chat) should also hide map area
+      if (mapArea) mapArea.style.display = 'none';
     } else {
-      if (videoArea) videoArea.style.display = '';
+      if (mapArea) mapArea.style.display = '';
     }
     
     // 从项目数据获取内容，如果没有则使用默认内容
@@ -1590,17 +1567,17 @@
     }
   }
   
-  // 旧的渲染逻辑（作为回退）
+  // Legacy rendering logic (as fallback)
   function renderDetailSectionLegacy(key) {
     const wrap = document.getElementById('detailContent');
-    const videoArea = document.querySelector('.detail__video');
+    const mapArea = document.querySelector('.detail__map');
     
     currentSection = key;
     
-    if (key === 'personalize' || key === 'comments') {
-      if (videoArea) videoArea.style.display = 'none';
+    if (key === 'preferences' || key === 'reviews') {
+      if (mapArea) mapArea.style.display = 'none';
     } else {
-      if (videoArea) videoArea.style.display = '';
+      if (mapArea) mapArea.style.display = '';
     }
     
     if (key === 'background' || key === 'model' || key === 'model-intro' || key === 'baseline' || key === 'idea') {
@@ -1951,69 +1928,69 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
     } else if (key === 'channels') {
       renderChannelsSection(wrap);
     } else {
-      // 恢复视频区域和标签页（其他分区）
-      const videoArea = qs('.detail__video');
+      // Restore map area and tabs (for other sections)
+      const mapArea = qs('.detail__map');
       const contentTabs = qs('.content-tabs');
-      if (videoArea) videoArea.style.display = '';
+      if (mapArea) mapArea.style.display = '';
       if (contentTabs) contentTabs.style.display = '';
-      wrap.innerHTML = `<p>即将上线…</p>`;
+      wrap.innerHTML = `<p>Coming soon...</p>`;
     }
   }
 
   function renderPersonalizeSection(wrap, quizData = null) {
-    // 个性化检验 - 如果没有传入quizData，使用默认题目
+    // Travel Preferences Quiz - Use default questions if quizData not provided
     if (!quizData || !Array.isArray(quizData) || quizData.length === 0) {
-      // 使用默认题目（保持向后兼容）
+      // Use default travel-related questions
       quizData = [
         {
-          question: "在图像去噪任务中，PSNR指标主要衡量什么？",
-          options: ["图像的感知质量", "图像的峰值信噪比", "图像的结构相似度", "图像的颜色准确度"],
+          question: "What is your preferred travel pace?",
+          options: ["Relaxed - I like to take my time", "Moderate - Balanced schedule", "Fast-paced - See as much as possible", "Flexible - Depends on the day"],
           correct: 1
         },
         {
-          question: "ISP（Image Signal Processor）主要用于？",
-          options: ["深度学习模型训练", "相机原始信号处理", "图像压缩", "视频编码"],
+          question: "What type of activities interest you most?",
+          options: ["Museums and cultural sites", "Outdoor adventures", "Nightlife and entertainment", "Food tours and cooking classes"],
+          correct: 0
+        },
+        {
+          question: "What is your budget range per day?",
+          options: ["$50-100", "$100-200", "$200-500", "$500+"],
           correct: 1
         },
         {
-          question: "DND数据集主要用于哪种任务？",
-          options: ["图像分类", "图像去噪", "目标检测", "语义分割"],
+          question: "How do you prefer to get around?",
+          options: ["Walking", "Public transport", "Taxi/Uber", "Car rental"],
           correct: 1
         },
         {
-          question: "在深度学习中，Encoder-Decoder架构主要用于？",
-          options: ["分类任务", "回归任务", "序列到序列任务", "聚类任务"],
+          question: "What is your group size?",
+          options: ["Solo traveler", "Couple", "Family (3-4)", "Group (5+)"],
+          correct: 1
+        },
+        {
+          question: "What type of accommodation do you prefer?",
+          options: ["Luxury hotels", "Budget hostels", "Airbnb/apartments", "Camping"],
           correct: 2
         },
         {
-          question: "LPIPS指标主要衡量什么？",
-          options: ["图像的峰值信噪比", "图像的感知相似度", "图像的结构相似度", "图像的均方误差"],
+          question: "How important is local cuisine to your travel experience?",
+          options: ["Very important - I plan trips around food", "Important - I try local dishes", "Somewhat important", "Not important"],
           correct: 1
         },
         {
-          question: "在图像处理中，跨层跳连（Skip Connection）的主要作用是？",
-          options: ["减少参数量", "保留细节信息", "加速训练", "防止过拟合"],
+          question: "What is your ideal trip duration?",
+          options: ["1-3 days", "4-7 days", "8-14 days", "15+ days"],
           correct: 1
         },
         {
-          question: "注意力机制（Attention Mechanism）的核心思想是？",
-          options: ["增加模型深度", "选择性关注重要特征", "减少计算量", "增加参数量"],
-          correct: 1
-        },
-        {
-          question: "Baseline模型的作用是？",
-          options: ["作为最终模型", "作为对比参考", "作为数据预处理", "作为损失函数"],
-          correct: 1
-        },
-        {
-          question: "在真实相机成像中，噪声的主要来源不包括？",
-          options: ["读出噪声", "光子噪声", "ISP处理噪声", "显示器噪声"],
+          question: "How do you prefer to plan your itinerary?",
+          options: ["Fully planned in advance", "Rough outline with flexibility", "Spontaneous - decide day by day", "Mix of planned and spontaneous"],
           correct: 3
         },
         {
-          question: "SSIM（Structural Similarity Index）主要关注图像的什么特性？",
-          options: ["颜色准确度", "结构相似性", "亮度均匀度", "边缘锐利度"],
-          correct: 1
+          question: "What is most important when choosing a destination?",
+          options: ["Historical significance", "Natural beauty", "Cultural experiences", "Adventure activities"],
+          correct: 2
         }
       ];
     }
@@ -2024,12 +2001,12 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
     const quizHTML = `
       <div class="quiz-container">
         <div class="quiz-header">
-          <h2 class="quiz-title">个性化检验</h2>
-          <p class="quiz-desc">测试你对本项目相关知识的理解程度</p>
+          <h2 class="quiz-title">Travel Preferences Quiz</h2>
+          <p class="quiz-desc">Help us understand your travel style to provide better recommendations</p>
         </div>
         ${quizData.map((q, idx) => `
           <div class="quiz-question" data-question="${idx}">
-            <div class="question-number">第 ${idx + 1} 题</div>
+            <div class="question-number">Question ${idx + 1}</div>
             <div class="question-text">${q.question}</div>
             <div class="quiz-options">
               ${q.options.map((opt, optIdx) => `
@@ -2042,8 +2019,8 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
           </div>
         `).join('')}
         <div class="quiz-actions">
-          <button class="btn btn--primary btn--large" id="submitQuiz">提交答案</button>
-          <button class="btn btn--ghost btn--large" id="resetQuiz">重新开始</button>
+          <button class="btn btn--primary btn--large" id="submitQuiz">Submit Answers</button>
+          <button class="btn btn--ghost btn--large" id="resetQuiz">Reset</button>
         </div>
         <div id="quizResult" style="display: none;"></div>
       </div>
@@ -2070,26 +2047,26 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
       });
     });
 
-    // 提交答案
+    // Submit answers
     const submitBtn = wrap.querySelector('#submitQuiz');
     submitBtn.addEventListener('click', () => {
       if (submitted) return;
       
-      // 检查是否所有题目都已作答
+      // Check if all questions are answered
       if (userAnswers.includes(null)) {
-        alert('请完成所有题目后再提交！');
+        alert('Please answer all questions before submitting!');
         return;
       }
       
       submitted = true;
       
-      // 计算得分
+      // Calculate score
       let correctCount = 0;
       quizData.forEach((q, idx) => {
         const isCorrect = userAnswers[idx] === q.correct;
         if (isCorrect) correctCount++;
         
-        // 标记正确/错误答案
+        // Mark correct/incorrect answers
         const questionEl = wrap.querySelector(`[data-question="${idx}"].quiz-question`);
         const options = questionEl.querySelectorAll('.quiz-option');
         options.forEach((opt, optIdx) => {
@@ -2102,25 +2079,25 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
         });
       });
       
-      // 显示结果
+      // Show results
       const score = Math.round((correctCount / quizData.length) * 100);
       const resultEl = wrap.querySelector('#quizResult');
       resultEl.style.display = 'block';
       resultEl.innerHTML = `
         <div class="quiz-result">
-          <div class="quiz-score">${score}分</div>
+          <div class="quiz-score">${score}%</div>
           <div class="quiz-message">
-            你答对了 ${correctCount} / ${quizData.length} 题
-            ${score >= 80 ? '🎉 太棒了！' : score >= 60 ? '👍 不错！继续加油！' : '💪 继续学习，你会更好！'}
+            You answered ${correctCount} / ${quizData.length} questions correctly
+            ${score >= 80 ? '🎉 Excellent! Your travel preferences are clear.' : score >= 60 ? '👍 Good! We have a good understanding of your preferences.' : '💪 Keep exploring to refine your travel style!'}
           </div>
         </div>
       `;
       
-      // 滚动到结果
+      // Scroll to results
       resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
 
-    // 重新开始
+    // Reset quiz
     const resetBtn = wrap.querySelector('#resetQuiz');
     resetBtn.addEventListener('click', () => {
       submitted = false;
@@ -2130,7 +2107,7 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
   }
 
   function renderChannelsSection(wrap) {
-    console.log('[renderChannelsSection] 开始渲染小频道界面');
+    console.log('[renderChannelsSection] Starting to render travel group interface');
     
     // 确保wrap存在
     if (!wrap) {
@@ -2142,38 +2119,38 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
       }
     }
     
-    // 隐藏视频区域和标签页
-    const videoArea = qs('.detail__video');
+    // Hide map area and tabs
+    const mapArea = qs('.detail__map');
     const contentTabs = qs('.content-tabs');
-    if (videoArea) videoArea.style.display = 'none';
+    if (mapArea) mapArea.style.display = 'none';
     if (contentTabs) contentTabs.style.display = 'none';
     
-    // 获取当前项目ID
+    // Get current project ID
     const currentProjectId = window.currentProjectId || 'default';
-    console.log('[renderChannelsSection] 当前项目ID:', currentProjectId);
+    console.log('[renderChannelsSection] Current project ID:', currentProjectId);
     
     const projectOnboardingKey = `channels_onboarding_${currentProjectId}`;
     
-    // 检查当前项目是否已完成引导流程
+    // Check if current project has completed onboarding
     const projectOnboarding = JSON.parse(localStorage.getItem(projectOnboardingKey) || 'null');
     
     if (!projectOnboarding || !projectOnboarding.completed) {
-      console.log('[renderChannelsSection] 未完成引导流程，显示引导模态框');
-      // 显示引导流程
+      console.log('[renderChannelsSection] Onboarding not completed, showing onboarding modal');
+      // Show onboarding flow
       const onboardingModal = qs('#channelsOnboardingModal');
       if (onboardingModal) {
         onboardingModal.classList.add('active');
         initChannelsOnboarding(currentProjectId);
-        // 同时显示主界面（即使未完成引导，也可以看到界面）
+        // Also show main interface (even if onboarding not completed)
         renderChannelsMainInterface(wrap, currentProjectId);
       } else {
-        console.warn('[renderChannelsSection] 引导模态框未找到，直接显示主界面');
-        // 如果模态框不存在，直接显示主界面
+        console.warn('[renderChannelsSection] Onboarding modal not found, showing main interface directly');
+        // If modal doesn't exist, show main interface directly
         renderChannelsMainInterface(wrap, currentProjectId);
       }
     } else {
-      console.log('[renderChannelsSection] 已完成引导流程，显示主界面');
-      // 显示主界面
+      console.log('[renderChannelsSection] Onboarding completed, showing main interface');
+      // Show main interface
       renderChannelsMainInterface(wrap, currentProjectId);
     }
   }
@@ -2185,13 +2162,13 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
     let userAvatar = null;
     let inviteCode = '';
     
-    // 获取当前登录用户信息
+    // Get current logged-in user info
     const currentUser = JSON.parse(localStorage.getItem('currentUser') || 'null');
     if (currentUser && currentUser.username) {
       userName = currentUser.username;
     }
 
-    // 步骤一：团队名称
+    // Step 1: Group name
     const step1Next = qs('#step1Next');
     const teamNameInput = qs('#teamNameInput');
     
@@ -2199,7 +2176,7 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
       step1Next.addEventListener('click', () => {
         const name = teamNameInput?.value.trim();
         if (!name) {
-          alert('请输入团队名称');
+          alert('Please enter a group name');
           return;
         }
         teamName = name;
@@ -2220,7 +2197,7 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
       step2Next.addEventListener('click', () => {
         const name = userNameInput?.value.trim();
         if (!name) {
-          alert('请输入你的姓名');
+          alert('Please enter your name');
           return;
         }
         userName = name;
@@ -2266,7 +2243,7 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
         if (inviteCodeDisplay) {
           inviteCodeDisplay.select();
           document.execCommand('copy');
-          alert('邀请码已复制到剪贴板');
+          alert('Invite code copied to clipboard');
         }
       });
     }
@@ -2275,7 +2252,7 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
       copyInviteLinkBtn.addEventListener('click', () => {
         const inviteLink = `${window.location.origin}${window.location.pathname}#invite/${inviteCode || 'temp'}`;
         navigator.clipboard.writeText(inviteLink).then(() => {
-          alert('邀请链接已复制到剪贴板');
+          alert('Invite link copied to clipboard');
         });
       });
     }
@@ -2925,7 +2902,7 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
     sendBtn.addEventListener('click', () => {
       const friendUsername = usernameInput.value.trim();
       if (!friendUsername) {
-        alert('请输入用户名');
+        alert('Please enter a username');
         return;
       }
 
@@ -2941,7 +2918,7 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
       const friendsKey = `channels_friends_${projectId}`;
       const friends = JSON.parse(localStorage.getItem(friendsKey) || '[]');
       if (friends.find(f => f.username === friendUsername)) {
-        alert('该用户已经是你的好友');
+        alert('This user is already your friend');
         closeModal();
         return;
       }
@@ -3694,12 +3671,12 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
     
     // 检查用户名是否已存在
     if (users.find(u => u.username === username)) {
-      return { success: false, message: '用户名已存在！' };
+      return { success: false, message: 'Username already exists!' };
     }
     
     // 检查邮箱是否已存在
     if (users.find(u => u.email === email)) {
-      return { success: false, message: '邮箱已被注册！' };
+      return { success: false, message: 'Email already registered!' };
     }
     
     // 添加新用户
@@ -3723,7 +3700,7 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
     if (user) {
       return { success: true, user: user };
     } else {
-      return { success: false, message: '用户名或密码错误！' };
+      return { success: false, message: 'Invalid username or password!' };
     }
   }
 
@@ -3788,11 +3765,12 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
   roleCards.forEach(card => {
     card.addEventListener('click', () => {
       const role = card.getAttribute('data-role');
-      const roleNames = {
-        'enterprise': '企业用户',
-        'teacher': '教师用户',
-        'user': '普通用户',
-        'admin': '管理员'
+      // Use role names from config module
+      const roleNames = window.TravelConfig?.ROLE_NAMES || {
+        'enterprise': 'Travel Agency',
+        'teacher': 'Travel Blogger',
+        'user': 'Traveler',
+        'admin': 'Admin'
       };
       
       // 测试模式：直接登录，无需注册
@@ -3801,18 +3779,20 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
       
       if (loginModal) loginModal.classList.remove('active');
       
-      console.log(`[登录] 角色: ${role}, 用户名: ${username}`);
+      console.log(`[Login] Role: ${role}, Username: ${username}`);
     });
   });
 
   function handleLogin(role, username) {
     currentUserRole = role;
-    window.currentUserRole = role;  // 同步到全局
-    const roleNames = {
-      'enterprise': '企业',
-      'teacher': '高校教师',
-      'user': '普通使用者',
-      'admin': '管理员'
+    window.currentUserRole = role;  // Sync to global
+    
+    // Use role names from config module
+    const roleNames = window.TravelConfig?.ROLE_NAMES || {
+      'enterprise': 'Travel Agency',
+      'teacher': 'Travel Blogger',
+      'user': 'Traveler',
+      'admin': 'Admin'
     };
 
     if (currentRoleEl) {
@@ -3848,7 +3828,7 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
     // 更新侧边栏个人中心信息
     const profileSubs = qsa('.profile__sub');
     profileSubs.forEach(el => {
-      el.textContent = `已登录 · ${roleNames[role]} · ${username}`;
+      el.textContent = `Signed in · ${roleNames[role]} · ${username}`;
     });
   }
 
@@ -3927,18 +3907,20 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
   }
 
   // 视频区域切换功能
-  const videoToggle = document.getElementById('videoToggle');
-  const videoToggleIcon = document.getElementById('videoToggleIcon');
-  const videoArea = document.querySelector('.detail__video');
-  let videoCollapsed = false;
+  // Map toggle functionality
+  const mapToggle = document.getElementById('mapToggle');
+  const mapToggleIcon = document.getElementById('mapToggleIcon');
+  const mapArea = document.querySelector('.detail__map');
+  const travelMapContainer = document.getElementById('travelMap');
+  let mapCollapsed = false;
   
-  if (videoToggle && videoToggleIcon && videoArea) {
-    videoToggle.addEventListener('click', (e) => {
+  if (mapToggle && mapToggleIcon && mapArea) {
+    mapToggle.addEventListener('click', (e) => {
       e.stopPropagation();
-      videoCollapsed = !videoCollapsed;
-      videoArea.classList.toggle('collapsed', videoCollapsed);
-      videoToggleIcon.textContent = videoCollapsed ? '▼' : '▲';
-      videoToggle.setAttribute('title', videoCollapsed ? '展开视频' : '收缩视频');
+      mapCollapsed = !mapCollapsed;
+      mapArea.classList.toggle('collapsed', mapCollapsed);
+      mapToggleIcon.textContent = mapCollapsed ? '▼' : '▲';
+      mapToggle.setAttribute('title', mapCollapsed ? 'Expand map' : 'Collapse map');
     });
   }
 
@@ -3963,11 +3945,11 @@ print(f"输入: {x.shape}, 输出: {out.shape}")</code></pre>
         }
       });
       
-      // 如果切换到代码运行页面，重置视频区域状态
-      if (targetTab === 'run' && videoArea && videoCollapsed) {
-        videoCollapsed = false;
-        videoArea.classList.remove('collapsed');
-        if (videoToggleIcon) videoToggleIcon.textContent = '▲';
+      // If switching to code runner tab, reset map area state
+      if (targetTab === 'run' && mapArea && mapCollapsed) {
+        mapCollapsed = false;
+        mapArea.classList.remove('collapsed');
+        if (mapToggleIcon) mapToggleIcon.textContent = '▲';
       }
     });
   });
@@ -4911,7 +4893,7 @@ tensorboard>=2.13.0`
       savePendingProblems(pendingList);
       
       // 显示成功提示
-      showSuccessMessage('题目已提交，等待管理员审核！');
+      showSuccessMessage('Trip submitted successfully! Waiting for admin review.');
       
       // 重置表单
       createProblemForm.reset();
